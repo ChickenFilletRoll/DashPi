@@ -1,4 +1,4 @@
-name: Build BasePi
+name: Build DashPi
 
 on:
   workflow_dispatch:
@@ -26,15 +26,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Add BasePi config and packages
+      - name: Add BasePi and DashPi stages
         run: |
           cp config pi-gen/config
           rm -f pi-gen/stage2/EXPORT_IMAGE
+          rm -f custom-stage/EXPORT_IMAGE
           cp -r custom-stage pi-gen/stage-basepi
+          cp -r dashboard-stage pi-gen/stage-dashboard
           chmod +x pi-gen/stage-basepi/prerun.sh
           chmod +x pi-gen/stage-basepi/00-install-apps/01-run.sh
+          chmod +x pi-gen/stage-dashboard/prerun.sh
+          chmod +x pi-gen/stage-dashboard/00-install-dashboard/01-run.sh
 
-      - name: Build BasePi image
+      - name: Build DashPi image
         run: |
           cd pi-gen
           ./build-docker.sh
@@ -43,37 +47,27 @@ jobs:
         run: |
           cd pi-gen/deploy
           unzip *.zip
-          mv *.img BasePi.bin
-          zip BasePi-Chromebook.zip BasePi.bin
+          mv *.img DashPi.bin
+          zip DashPi-Chromebook.zip DashPi.bin
 
-      - name: Verify BasePi image contents
+      - name: Verify DashPi image contents
         run: |
-          LOOP_DEV=$(sudo losetup -fP --show pi-gen/deploy/BasePi.bin)
-          mkdir -p mnt_basepi
-          sudo mount ${LOOP_DEV}p2 mnt_basepi
-          sudo mount ${LOOP_DEV}p1 mnt_basepi/boot/firmware
+          LOOP_DEV=$(sudo losetup -fP --show pi-gen/deploy/DashPi.bin)
+          mkdir -p mnt_dashpi
+          sudo mount ${LOOP_DEV}p2 mnt_dashpi
 
-          echo "=== Checking Boot Partition ==="
-          ls -lh mnt_basepi/boot/firmware/kernel8.img mnt_basepi/boot/firmware/bcm2710-rpi-3-b.dtb
-
-          echo "=== Checking Custom Welcome Banner ==="
-          cat mnt_basepi/etc/motd
-
-          echo "=== Running ARM64 Verification Inside BasePi ==="
-          sudo chroot mnt_basepi /bin/bash -c "
+          sudo chroot mnt_dashpi /bin/bash -c "
             set -e
             fastfetch --pipe
-            python3 -c 'import gpiozero, lgpio; print(\"GPIO libraries OK!\")'
-            which gpiodetect i2cdetect htop nano curl wget unzip
-            id pi
+            python3 -c 'import flask, requests, icalendar; print(\"DashPi Python stack OK!\")'
+            ls -la /opt/dashpi/app.py /etc/systemd/system/multi-user.target.wants/dashpi.service
           "
 
-          sudo umount mnt_basepi/boot/firmware
-          sudo umount mnt_basepi
+          sudo umount mnt_dashpi
           sudo losetup -d $LOOP_DEV
 
-      - name: Upload BasePi image
+      - name: Upload DashPi image
         uses: actions/upload-artifact@v4
         with:
-          name: BasePi-Image
-          path: pi-gen/deploy/BasePi-Chromebook.zip
+          name: DashPi-Image
+          path: pi-gen/deploy/DashPi-Chromebook.zip
