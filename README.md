@@ -1,4 +1,5 @@
 # DashPi 🖥️
+[![Build DashPi](https://github.com/ChickenFilletRoll/DashPi/actions/workflows/build-distro.yml/badge.svg)](https://github.com/ChickenFilletRoll/DashPi/actions/workflows/build-distro.yml)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/ChickenFilletRoll/DashPi/total)
 ![GitHub Release](https://img.shields.io/github/v/release/ChickenFilletRoll/DashPi)
 ![GitHub Issues](https://img.shields.io/github/issues/ChickenFilletRoll/DashPi)
