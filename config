@@ -1,0 +1,12 @@
+IMG_NAME='BasePi'
+RELEASE='trixie'
+DEPLOY_ZIP=1
+LOCALE_DEFAULT='en_IE.UTF-8'
+TARGET_HOSTNAME='basepi'
+KEYBOARD_KEYMAP='gb'
+KEYBOARD_LAYOUT='English (UK)'
+TIMEZONE_DEFAULT='Europe/Dublin'
+FIRST_USER_NAME='pi'
+FIRST_USER_PASS='raspberry'
+ENABLE_SSH=1
+STAGE_LIST="stage0 stage1 stage2 stage-basepi"

@@ -1,0 +1,61 @@
+name: Test BasePi Image
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify-basepi:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Enable ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Install mount tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip parted
+
+      - name: Download BasePi Beta Release
+        run: |
+          gh release download BETA --repo ChickenFilletRoll/BasePi
+          unzip -o BasePi-Image.zip
+          unzip -o BasePi-Chromebook.zip
+          mv BasePi.bin BasePi.img
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mount BasePi partitions & verify files
+        run: |
+          LOOP_DEV=$(sudo losetup -fP --show BasePi.img)
+          mkdir -p mnt_basepi
+          sudo mount ${LOOP_DEV}p2 mnt_basepi
+          sudo mount ${LOOP_DEV}p1 mnt_basepi/boot/firmware
+
+          echo "=== 1. Checking Boot Partition (Kernel & Pi 3 DTB) ==="
+          ls -lh mnt_basepi/boot/firmware/kernel8.img mnt_basepi/boot/firmware/bcm2710-rpi-3-b.dtb
+
+          echo "=== 2. Checking Custom Welcome Banner (/etc/motd) ==="
+          cat mnt_basepi/etc/motd
+
+          echo "=== 3. Running ARM64 Commands Inside BasePi ==="
+          sudo chroot mnt_basepi /bin/bash -c "
+            set -e
+            echo '--- OS Release ---'
+            cat /etc/os-release
+            echo '--- Hostname ---'
+            cat /etc/hostname
+            echo '--- Fastfetch Output ---'
+            fastfetch --pipe
+            echo '--- Testing Python GPIO & Hardware Tools ---'
+            python3 -c 'import gpiozero, lgpio; print(\"GPIO libraries imported successfully!\")'
+            which gpiodetect i2cdetect htop nano curl wget unzip
+            echo '--- Verifying pi user & SSH service ---'
+            id pi
+            ls -la /etc/systemd/system/multi-user.target.wants/ssh.service
+          "
+
+          sudo umount mnt_basepi/boot/firmware
+          sudo umount mnt_basepi
+          sudo losetup -d $LOOP_DEV

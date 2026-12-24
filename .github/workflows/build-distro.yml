@@ -1,0 +1,79 @@
+name: Build BasePi
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Grab repo files
+        uses: actions/checkout@v4
+
+      - name: Enable ARM64 emulation via QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Install basic archive tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip parted
+
+      - name: Download pi-gen
+        run: |
+          gh repo clone RPi-Distro/pi-gen -- --branch arm64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add BasePi config and packages
+        run: |
+          cp config pi-gen/config
+          rm -f pi-gen/stage2/EXPORT_IMAGE
+          cp -r custom-stage pi-gen/stage-basepi
+          chmod +x pi-gen/stage-basepi/prerun.sh
+          chmod +x pi-gen/stage-basepi/00-install-apps/01-run.sh
+
+      - name: Build BasePi image
+        run: |
+          cd pi-gen
+          ./build-docker.sh
+
+      - name: Pack .bin file for Chromebook
+        run: |
+          cd pi-gen/deploy
+          unzip *.zip
+          mv *.img BasePi.bin
+          zip BasePi-Chromebook.zip BasePi.bin
+
+      - name: Verify BasePi image contents
+        run: |
+          LOOP_DEV=$(sudo losetup -fP --show pi-gen/deploy/BasePi.bin)
+          mkdir -p mnt_basepi
+          sudo mount ${LOOP_DEV}p2 mnt_basepi
+          sudo mount ${LOOP_DEV}p1 mnt_basepi/boot/firmware
+
+          echo "=== Checking Boot Partition ==="
+          ls -lh mnt_basepi/boot/firmware/kernel8.img mnt_basepi/boot/firmware/bcm2710-rpi-3-b.dtb
+
+          echo "=== Checking Custom Welcome Banner ==="
+          cat mnt_basepi/etc/motd
+
+          echo "=== Running ARM64 Verification Inside BasePi ==="
+          sudo chroot mnt_basepi /bin/bash -c "
+            set -e
+            fastfetch --pipe
+            python3 -c 'import gpiozero, lgpio; print(\"GPIO libraries OK!\")'
+            which gpiodetect i2cdetect htop nano curl wget unzip
+            id pi
+          "
+
+          sudo umount mnt_basepi/boot/firmware
+          sudo umount mnt_basepi
+          sudo losetup -d $LOOP_DEV
+
+      - name: Upload BasePi image
+        uses: actions/upload-artifact@v4
+        with:
+          name: BasePi-Image
+          path: pi-gen/deploy/BasePi-Chromebook.zip
