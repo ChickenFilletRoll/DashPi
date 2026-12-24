@@ -1,4 +1,9 @@
 # DashPi 🖥️
+[![Build BasePi](https://github.com/ChickenFilletRoll/BasePi/actions/workflows/build-distro.yml/badge.svg)](https://github.com/ChickenFilletRoll/BasePi/actions/workflows/build-distro.yml)
+![GitHub Downloads](https://img.shields.io/github/downloads/ChickenFilletRoll/BasePi/total)
+![GitHub Release](https://img.shields.io/github/v/release/ChickenFilletRoll/BasePi)
+![GitHub Issues](https://img.shields.io/github/issues/ChickenFilletRoll/BasePi)
+![Static Badge](https://img.shields.io/badge/Hardware-Rpi_3-%2303b1fc?labelColor=%2303fc6b)
 
 **DashPi** is a lightweight, custom 64-bit Linux dashboard OS built on top of **BasePi** (Debian 13 Trixie ARM64) for the **Raspberry Pi 3**. Designed as a clean "Day at a Glance" smart display, it skips heavy desktop bloat and boots straight into a full-screen, dark-mode kiosk showing your daily calendar, upcoming flights, and live Irish public transport departures.
 
