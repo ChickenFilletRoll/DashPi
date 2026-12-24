@@ -1,8 +1,8 @@
 #!/bin/bash -e
 
 on_chroot << 'EOF'
-# Install GTFS-Realtime protobuf bindings for TFI API
-pip3 install --break-system-packages gtfs-realtime-bindings recurring-ical-events
+# Install GTFS-Realtime protobuf & recurring events without touching Debian apt packages
+pip3 install --break-system-packages --ignore-installed gtfs-realtime-bindings recurring-ical-events
 
 # Create DashPi app directory
 mkdir -p /opt/dashpi/templates
@@ -53,7 +53,8 @@ def get_luas(stop_codes):
     results = []
     for code in [c.strip().upper() for c in stop_codes.split(",") if c.strip()]:
         try:
-            url = f"https://rpa.ie{code}&encrypt=false"
+            base = "https://rpa.ie"
+            url = base + "/xml/get.ashx?action=forecast&stop=" + code + "&encrypt=false"
             r = requests.get(url, timeout=8)
             root = ET.fromstring(r.content)
             stop_name = root.attrib.get("stop", code)
@@ -75,7 +76,6 @@ def get_tfi(api_key, stop_ids):
     if not api_key or not stop_ids:
         return []
     now = time.time()
-    # Respect NTA 60-second rate limit
     if now - CACHE["tfi_ts"] < 65 and CACHE["tfi"]:
         return CACHE["tfi"]
 
@@ -83,7 +83,8 @@ def get_tfi(api_key, stop_ids):
     arrivals = []
     try:
         headers = {"x-api-key": api_key}
-        r = requests.get("https://nationaltransport.ie", headers=headers, timeout=15)
+        tfi_base = "https://nationaltransport.ie"
+        r = requests.get(tfi_base + "/gtfsr/v2/TripUpdates", headers=headers, timeout=15)
         feed = gtfs_realtime_pb2.FeedMessage()
         feed.ParseFromString(r.content)
         current_ts = int(time.time())
@@ -92,7 +93,6 @@ def get_tfi(api_key, stop_ids):
                 route_id = entity.trip_update.trip.route_id
                 for stu in entity.trip_update.stop_time_update:
                     sid = stu.stop_id
-                    # Match exact stop ID or suffix after colon
                     short_sid = sid.split(":")[-1]
                     if sid in target_stops or short_sid in target_stops:
                         arr_ts = stu.arrival.time if stu.HasField("arrival") else stu.departure.time
